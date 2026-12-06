@@ -1,0 +1,58 @@
+{
+ "activated": true,
+ "last_daily": "2026-12-05",
+ "last_monthly": "2026-11",
+ "last_weekly": "2026-W49",
+ "stations": {
+  "Brenvei_K.K_navis": {
+   "fault": false,
+   "since": null,
+   "status": "disconnected"
+  },
+  "Brenvel_K.K_balast": {
+   "fault": false,
+   "since": null,
+   "status": "disconnected"
+  },
+  "Brenvel_Kovel": {
+   "fault": false,
+   "since": null,
+   "status": "connected"
+  },
+  "Brenvel_Turiisk": {
+   "fault": false,
+   "since": null,
+   "status": "connected"
+  },
+  "Brenvel_Zhytomyr": {
+   "fault": false,
+   "since": null,
+   "status": "connected"
+  },
+  "Жорнава": {
+   "fault": true,
+   "since": "2026-12-06T16:46:17+02:00",
+   "status": "trouble"
+  },
+  "Кролевець": {
+   "fault": true,
+   "since": "2026-12-06T16:46:17+02:00",
+   "status": "trouble"
+  },
+  "СЕС Ковель MK": {
+   "fault": true,
+   "since": "2026-12-06T16:43:26+02:00",
+   "status": "disconnected"
+  },
+  "СЕС Овруч": {
+   "fault": true,
+   "since": "2026-11-26T13:51:25+02:00",
+   "status": "disconnected"
+  }
+ },
+ "subscribers": [
+  88611341,
+  1081188172
+ ],
+ "update_offset": 380975798
+}
