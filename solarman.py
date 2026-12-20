@@ -249,11 +249,11 @@ class SolarmanClient:
     # PV and grid. Solarman's field names differ between endpoints, so several
     # names are tried; the key NAMES found (never values) go into the log and the
     # file, so the mapping can be checked from the published file.
+    # Live flow snapshot first (same numbers as the app's flow chart), then fallbacks
     _HOME_CANDIDATES = (
-        "/maintain-s/operating/station/{id}/realTime",
+        "/maintain-s/fast/system/{id}",
+        "/maintain-s/operating/system/{id}",
         "/maintain-s/operating/station/information/{id}",
-        "/maintain-s/operating/station/{id}/flow",
-        "/maintain-s/history/power/{id}/flow",
     )
 
     @staticmethod
@@ -270,7 +270,7 @@ class SolarmanClient:
         if not st:
             raise RuntimeError("home station not found")
         sid = st["id"]
-        merged, found = dict(st), {"station/search": sorted(st.keys())}
+        merged, found = {}, {"station/search": sorted(st.keys())}
         for path in self._HOME_CANDIDATES:
             p = path.format(id=sid)
             try:
@@ -281,22 +281,33 @@ class SolarmanClient:
             if isinstance(d, dict) and d:
                 found[p.replace(str(sid), "{id}")] = sorted(d.keys())
                 for k, v in d.items():
-                    merged.setdefault(k, v)
+                    merged.setdefault(k, v)      # earlier (live) endpoint wins
+        for k, v in st.items():
+            merged.setdefault(k, v)
         pk = self._pick
         soc = pk(merged, "batterySoc", "batterySOC", "soc", "batteryCapacitySoc")
         charge = pk(merged, "chargePower", "batteryChargePower")
         discharge = pk(merged, "dischargePower", "batteryDischargePower")
-        batt = pk(merged, "batteryPower")
-        if batt is None and (charge is not None or discharge is not None):
-            batt = (charge or 0) - (discharge or 0)          # + charging, - discharging
-        buy = pk(merged, "purchasePower", "buyPower", "gridImportPower")
-        sell = pk(merged, "wirePower", "gridPower", "feedInPower", "sellPower")
-        grid = pk(merged, "gridPower") if buy is None else (buy or 0) - (sell or 0 if sell is not None else 0)
+        bstat = str(merged.get("batteryStatus") or "").upper()
+        batt = None
+        # Solarman sends chargePower negative while charging: take sizes, direction from status
+        if charge or discharge:
+            batt = abs(charge or 0) - abs(discharge or 0)          # + charging, - discharging
+        elif pk(merged, "batteryPower") is not None:
+            mag = abs(pk(merged, "batteryPower"))
+            batt = mag if "CHARG" in bstat and "DIS" not in bstat else (-mag if "DIS" in bstat else 0.0)
+        elif bstat == "STATIC":
+            batt = 0.0
+        buy = pk(merged, "buyPower", "purchasePower")
+        feed = pk(merged, "gridPower", "feedInPower", "sellPower")
+        if buy is not None or feed is not None:
+            grid = (buy or 0) - (feed or 0)                     # + from grid, - to grid
+        else:
+            grid = pk(merged, "wirePower")
         load = pk(merged, "usePower", "consumptionPower", "loadPower", "homeLoadPower")
         pv = pk(merged, "generationPower", "pvPower")
         est = False
         if batt is None and load is not None:
-            # The station summary has no battery power: balance it, PV + grid - house
             batt, est = (pv or 0) + (grid or 0) - load, True
         last = merged.get("lastUpdateTime")
         home = {
@@ -311,7 +322,8 @@ class SolarmanClient:
             "pv_w": pv,
             "grid_w": grid,
         }
-        print("   • home keys:", json.dumps({k: len(v) for k, v in found.items()}))
+        print("   • home keys:", json.dumps({k: len(v) for k, v in found.items()}),
+              "battery:", "estimated" if est else "measured")
         return home
 
     def get_fleet(self):
