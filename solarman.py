@@ -292,6 +292,12 @@ class SolarmanClient:
         buy = pk(merged, "purchasePower", "buyPower", "gridImportPower")
         sell = pk(merged, "wirePower", "gridPower", "feedInPower", "sellPower")
         grid = pk(merged, "gridPower") if buy is None else (buy or 0) - (sell or 0 if sell is not None else 0)
+        load = pk(merged, "usePower", "consumptionPower", "loadPower", "homeLoadPower")
+        pv = pk(merged, "generationPower", "pvPower")
+        est = False
+        if batt is None and load is not None:
+            # The station summary has no battery power: balance it, PV + grid - house
+            batt, est = (pv or 0) + (grid or 0) - load, True
         last = merged.get("lastUpdateTime")
         home = {
             "name": st.get("name"),
@@ -299,11 +305,11 @@ class SolarmanClient:
             "last": float(last) if isinstance(last, (int, float)) else None,
             "status": _STATUS.get(st.get("networkStatus"), "unknown"),
             "soc": soc,
-            "battery_w": batt,
-            "load_w": pk(merged, "usePower", "consumptionPower", "loadPower", "homeLoadPower"),
-            "pv_w": pk(merged, "generationPower", "pvPower"),
+            "battery_w": round(batt) if batt is not None else None,
+            "battery_est": est,
+            "load_w": load,
+            "pv_w": pv,
             "grid_w": grid,
-            "keys": found,
         }
         print("   • home keys:", json.dumps({k: len(v) for k, v in found.items()}))
         return home
