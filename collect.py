@@ -139,6 +139,16 @@ def collect():
                       f"monthly={len(p['monthly'])} yearly={len(p['yearly'])} curve={len(p['today_curve'])}")
         except Exception as e:
             print(f"   ! Solarman collection failed: {type(e).__name__}: {str(e)[:110]}")
+        # Live home numbers (Novosilky) for the iPhone widget -> output/home.json,
+        # published next to the dashboard. Best-effort: never breaks the build.
+        try:
+            from solarman import SolarmanClient
+            home = SolarmanClient(sm_token).get_home()
+            os.makedirs("output", exist_ok=True)
+            with open("output/home.json", "w", encoding="utf-8") as fh:
+                json.dump(home, fh, ensure_ascii=False)
+        except Exception as e:
+            print(f"   ! Solarman home snapshot failed: {type(e).__name__}: {str(e)[:110]}")
 
     bundle = {"updated": now.strftime("%Y-%m-%d %H:%M"), "tz": "Europe/Kyiv",
               "stations": stations}

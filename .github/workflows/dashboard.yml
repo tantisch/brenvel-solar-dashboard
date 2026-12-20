@@ -87,6 +87,8 @@ jobs:
                 -d site
               test -f site/index.html
               touch site/.nojekyll
+              # live home numbers for the iPhone widget (plain JSON, numbers only)
+              [ -s output/home.json ] && cp output/home.json site/home.json || true
               cd site
               git init -q
               git checkout -q -b gh-pages

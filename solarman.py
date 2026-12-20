@@ -244,6 +244,70 @@ class SolarmanClient:
             pass
         return out
 
+    # ---- home snapshot (widget) -------------------------------------------
+    # The live numbers of one station for the iPhone widget: battery, house load,
+    # PV and grid. Solarman's field names differ between endpoints, so several
+    # names are tried; the key NAMES found (never values) go into the log and the
+    # file, so the mapping can be checked from the published file.
+    _HOME_CANDIDATES = (
+        "/maintain-s/operating/station/{id}/realTime",
+        "/maintain-s/operating/station/information/{id}",
+        "/maintain-s/operating/station/{id}/flow",
+        "/maintain-s/history/power/{id}/flow",
+    )
+
+    @staticmethod
+    def _pick(src, *names):
+        for n in names:
+            v = src.get(n)
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                return float(v)
+        return None
+
+    def get_home(self, match=("novosil", "новосіл", "новосел")):
+        st = next((s for s in self.get_stations()
+                   if any(m in (s.get("name") or "").lower() for m in match)), None)
+        if not st:
+            raise RuntimeError("home station not found")
+        sid = st["id"]
+        merged, found = dict(st), {"station/search": sorted(st.keys())}
+        for path in self._HOME_CANDIDATES:
+            p = path.format(id=sid)
+            try:
+                r = self._get(p, retries=0, timeout=15)
+            except Exception:
+                continue
+            d = r.get("data") if isinstance(r.get("data"), dict) else r
+            if isinstance(d, dict) and d:
+                found[p.replace(str(sid), "{id}")] = sorted(d.keys())
+                for k, v in d.items():
+                    merged.setdefault(k, v)
+        pk = self._pick
+        soc = pk(merged, "batterySoc", "batterySOC", "soc", "batteryCapacitySoc")
+        charge = pk(merged, "chargePower", "batteryChargePower")
+        discharge = pk(merged, "dischargePower", "batteryDischargePower")
+        batt = pk(merged, "batteryPower")
+        if batt is None and (charge is not None or discharge is not None):
+            batt = (charge or 0) - (discharge or 0)          # + charging, - discharging
+        buy = pk(merged, "purchasePower", "buyPower", "gridImportPower")
+        sell = pk(merged, "wirePower", "gridPower", "feedInPower", "sellPower")
+        grid = pk(merged, "gridPower") if buy is None else (buy or 0) - (sell or 0 if sell is not None else 0)
+        last = merged.get("lastUpdateTime")
+        home = {
+            "name": st.get("name"),
+            "updated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "last": float(last) if isinstance(last, (int, float)) else None,
+            "status": _STATUS.get(st.get("networkStatus"), "unknown"),
+            "soc": soc,
+            "battery_w": batt,
+            "load_w": pk(merged, "usePower", "consumptionPower", "loadPower", "homeLoadPower"),
+            "pv_w": pk(merged, "generationPower", "pvPower"),
+            "grid_w": grid,
+            "keys": found,
+        }
+        print("   • home keys:", json.dumps({k: len(v) for k, v in found.items()}))
+        return home
+
     def get_fleet(self):
         """High-level: normalized station records ready for the dashboard bundle."""
         out = []
