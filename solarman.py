@@ -321,6 +321,11 @@ class SolarmanClient:
             "load_w": load,
             "pv_w": pv,
             "grid_w": grid,
+            # today's energy, kWh (Solarman flow snapshot)
+            "today_use_kwh": pk(merged, "useValue"),
+            "today_buy_kwh": pk(merged, "buyValue"),
+            "today_charge_kwh": pk(merged, "chargeValue"),
+            "today_discharge_kwh": pk(merged, "dischargeValue"),
         }
         print("   • home keys:", json.dumps({k: len(v) for k, v in found.items()}),
               "battery:", "estimated" if est else "measured")
